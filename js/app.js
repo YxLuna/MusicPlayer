@@ -192,10 +192,12 @@ class MusicApp {
             time: savedTime
         };
 
-        await this.playTrack(safeIndex, { autoPlay: false });
+        const loaded = await this.playTrack(safeIndex, { autoPlay: false });
         this.ui.updatePlayState(false);
         this.hasRestoredSession = true;
-        this.ui.showToast('已恢复上次播放状态', 'success');
+        if (loaded) {
+            this.ui.showToast('已恢复上次播放状态', 'success');
+        }
         return true;
     }
 
@@ -252,10 +254,14 @@ class MusicApp {
         const { autoPlay = true } = options;
         if (index < 0 || index >= this.player.playlist.length) return;
 
+        const previousIndex = this.player.currentIndex;
         this.player.currentIndex = index;
         const song = this.player.playlist[index];
 
-        await this.player.loadSong(song);
+        if (!await this.player.loadSong(song)) {
+            this.player.currentIndex = previousIndex;
+            return false;
+        }
         if (autoPlay) {
             this.player.play();
         } else {
@@ -266,6 +272,7 @@ class MusicApp {
         // 更新列表状态
         this.ui.renderTrackList(this.player.playlist, index);
         this.persistPlaybackState({ currentIndex: index, currentSongId: song.id, currentTime: 0 });
+        return true;
     }
 
     // 加载歌词
@@ -296,13 +303,11 @@ class MusicApp {
             if (songs && songs.length > 0) {
                 // 创建临时播放列表
                 this.playlistManager.currentPlaylist = null;
-                this.player.setPlaylist(songs, 0);
-                await this.player.loadSong(songs[0]);
-                this.player.play();
-                this.ui.updateSongInfo(songs[0]);
-                this.ui.renderTrackList(songs, 0);
-
-                this.ui.showToast('已播放: ' + songs[0].name, 'success');
+                this.player.setPlaylist(songs, -1);
+                this.ui.renderTrackList(songs);
+                if (await this.playTrack(0)) {
+                    this.ui.showToast('已播放: ' + songs[0].name, 'success');
+                }
             }
         } catch (error) {
             console.error('播放失败:', error);
@@ -619,7 +624,8 @@ class MusicApp {
             }
 
             this.playlistManager.currentPlaylist = null;
-            this.player.setPlaylist(songs, 0);
+            this.player.setPlaylist(songs, -1);
+            this.ui.renderTrackList(songs);
             await this.playTrack(0);
             this.ui.showToast(`已载入 ${artistName} 热门歌曲`, 'success');
         } catch (error) {
@@ -833,9 +839,10 @@ class MusicApp {
 
                 // 重新加载当前歌曲并播放
                 if (this.player.currentSong) {
-                    await this.player.loadSong(this.player.currentSong);
-                    this.player.play();
-                    this.ui.showToast('已切换到 ' + quality + 'k 音质', 'success');
+                    if (await this.player.loadSong(this.player.currentSong)) {
+                        this.player.play();
+                        this.ui.showToast('已切换到 ' + quality + 'k 音质', 'success');
+                    }
                 }
             });
         });

@@ -73,9 +73,7 @@ class Player {
 
     // 加载歌曲
     async loadSong(song) {
-        if (!song || !song.id) return;
-
-        this.currentSong = song;
+        if (!song || !song.id) return false;
 
         try {
             // 获取歌曲URL
@@ -91,6 +89,8 @@ class Player {
                 songUrl = songUrl.replace('http://', 'https://');
                 console.log('[Player] 转换后URL:', songUrl);
             }
+            // 拿到地址后才切换当前歌曲，保证界面、下载、喜欢指向正在播放的那首
+            this.currentSong = song;
             this.audio.src = songUrl;
             console.log('[Player] 音频源已设置');
 
@@ -101,10 +101,12 @@ class Player {
 
             // 触发歌曲加载完成
             this.onSongLoaded?.(song);
+            return true;
 
         } catch (error) {
             console.error('加载歌曲失败:', error);
             this.onError?.(error);
+            return false;
         }
     }
 
@@ -157,7 +159,7 @@ class Player {
             this.currentIndex = (this.currentIndex - 1 + this.playlist.length) % this.playlist.length;
         }
 
-        this.playCurrent();
+        this.playCurrent(-1);
     }
 
     // 下一曲
@@ -181,10 +183,19 @@ class Player {
     }
 
     // 播放当前歌曲
-    async playCurrent() {
-        if (this.playlist[this.currentIndex]) {
-            await this.loadSong(this.playlist[this.currentIndex]);
-            this.play();
+    // 放不了的歌按 step 方向跳过，最多连续尝试 MAX_SKIP 首
+    async playCurrent(step = 1) {
+        const MAX_SKIP = 5;
+        const attempts = Math.min(MAX_SKIP, this.playlist.length);
+
+        for (let i = 0; i < attempts; i++) {
+            if (await this.loadSong(this.playlist[this.currentIndex])) {
+                this.play();
+                return;
+            }
+            this.currentIndex = this.loopMode === 'random'
+                ? Math.floor(Math.random() * this.playlist.length)
+                : (this.currentIndex + step + this.playlist.length) % this.playlist.length;
         }
     }
 
