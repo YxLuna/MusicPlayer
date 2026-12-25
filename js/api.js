@@ -105,6 +105,10 @@ const API = {
         return this.request('/captcha/sent', { phone });
     },
 
+    async logout() {
+        return this.request('/logout', { timestamp: Date.now() });
+    },
+
     async getUserAccount() {
         return this.request('/user/account');
     },

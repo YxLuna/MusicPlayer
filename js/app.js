@@ -781,8 +781,16 @@ class MusicApp {
     }
 
     // 退出登录
-    logout() {
+    async logout() {
         this.stopQrLoginCheck();
+
+        try {
+            await API.logout();
+        } catch (error) {
+            this.ui.showToast('退出登录失败: ' + error.message, 'error');
+            return;
+        }
+
         this.isLoggedIn = false;
         this.user = null;
         API.clearCookie();
