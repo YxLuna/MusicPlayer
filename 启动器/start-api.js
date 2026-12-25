@@ -164,7 +164,7 @@ async function checkEnvironment() {
 async function startApiServer(port) {
     console.log(`正在启动网易云API服务 (端口: ${port})...`);
 
-    const env = { ...process.env, PORT: port.toString() };
+    const env = { ...process.env, PORT: port.toString(), HOST: '127.0.0.1' };
 
     apiProcess = spawn(process.execPath, ['app.js'], {
         cwd: API_DIR,
@@ -255,7 +255,7 @@ function startPlayerServer(port) {
             let filePath = path.join(PLAYER_DIR, req.url === '/' ? 'index.html' : req.url);
 
             // 安全检查：防止路径遍历
-            if (!filePath.startsWith(PLAYER_DIR)) {
+            if (!filePath.startsWith(PLAYER_DIR + path.sep)) {
                 res.writeHead(403);
                 res.end('Forbidden');
                 return;
@@ -300,7 +300,7 @@ function startPlayerServer(port) {
             });
         });
 
-        server.listen(port, () => {
+        server.listen(port, '127.0.0.1', () => {
             console.log(`音乐播放器已启动: http://localhost:${port}`);
             playerServer = server;
             resolve(server);
@@ -330,16 +330,6 @@ function stopPlayerServer() {
 // 创建HTTP服务器显示状态页面
 function createStatusServer(apiPort, playerPort) {
     const server = http.createServer(async (req, res) => {
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
-        if (req.method === 'OPTIONS') {
-            res.writeHead(200);
-            res.end();
-            return;
-        }
-
         if (req.url === '/') {
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end(`
@@ -543,7 +533,7 @@ function createStatusServer(apiPort, playerPort) {
             const playerPort = document.getElementById('playerPortInput').value;
             const msg = document.getElementById('msg');
             try {
-                const res = await fetch('/restart?apiPort=' + apiPort + '&playerPort=' + playerPort);
+                const res = await fetch('/restart?apiPort=' + apiPort + '&playerPort=' + playerPort, { method: 'POST' });
                 const data = await res.json();
                 if (!res.ok || !data.success) {
                     throw new Error(data.message || '配置校验失败');
@@ -562,7 +552,14 @@ function createStatusServer(apiPort, playerPort) {
 </body>
 </html>
             `);
-        } else if (req.url.startsWith('/restart')) {
+        } else if (req.method === 'POST' && req.url.startsWith('/restart')) {
+            const allowedOrigins = [`http://localhost:${LAUNCHER_PORT}`, `http://127.0.0.1:${LAUNCHER_PORT}`];
+            if (!allowedOrigins.includes(req.headers.origin)) {
+                res.writeHead(403, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ success: false, message: '只接受启动器页面发起的重启请求' }));
+                return;
+            }
+
             const url = new URL(req.url, `http://localhost:${LAUNCHER_PORT}`);
             const newApiPort = Number(url.searchParams.get('apiPort'));
             const newPlayerPort = Number(url.searchParams.get('playerPort'));
@@ -612,7 +609,7 @@ function createStatusServer(apiPort, playerPort) {
         }
     });
 
-    server.listen(LAUNCHER_PORT, () => {
+    server.listen(LAUNCHER_PORT, '127.0.0.1', () => {
         console.log(`启动器页面: http://localhost:${LAUNCHER_PORT}`);
         openBrowser(`http://localhost:${LAUNCHER_PORT}`);
     });
