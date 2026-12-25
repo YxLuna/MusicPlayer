@@ -225,7 +225,8 @@ class MusicApp {
             const playlist = await this.playlistManager.getPlaylistDetail(playlistId);
             if (playlist) {
                 // 设置播放列表
-                this.player.setPlaylist(playlist.tracks, 0);
+                // -1 表示新歌单里还没点歌，下一曲从第一首开始
+                this.player.setPlaylist(playlist.tracks, -1);
                 this.ui.renderPlaylists(this.playlistManager.playlists, playlistId);
                 this.ui.renderTrackList(playlist.tracks);
                 this.persistPlaybackState({ playlistId, currentIndex: 0, currentSongId: null, currentTime: 0 });

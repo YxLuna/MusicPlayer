@@ -156,7 +156,7 @@ class Player {
         if (this.loopMode === 'random') {
             this.currentIndex = Math.floor(Math.random() * this.playlist.length);
         } else {
-            this.currentIndex = (this.currentIndex - 1 + this.playlist.length) % this.playlist.length;
+            this.currentIndex = this.currentIndex > 0 ? this.currentIndex - 1 : this.playlist.length - 1;
         }
 
         this.playCurrent(-1);
