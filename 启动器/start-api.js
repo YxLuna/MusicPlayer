@@ -324,6 +324,7 @@ function stopPlayerServer() {
             }
             resolve();
         });
+        serverToStop.closeAllConnections();
     });
 }
 
@@ -606,6 +607,9 @@ function createStatusServer(apiPort, playerPort) {
         } else if (req.url === '/status') {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ running: true, apiPort: currentApiPort, playerPort: currentPlayerPort }));
+        } else {
+            res.writeHead(404);
+            res.end('Not Found');
         }
     });
 
@@ -684,7 +688,10 @@ async function main() {
         Promise.allSettled([
             stopApiServer(),
             stopPlayerServer(),
-            new Promise((resolve) => statusServer.close(resolve))
+            new Promise((resolve) => {
+                statusServer.close(resolve);
+                statusServer.closeAllConnections();
+            })
         ]).finally(() => {
             process.exit(0);
         });
