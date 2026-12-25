@@ -643,9 +643,11 @@ class MusicApp {
             this.ui.qrcodeStatus.textContent = '请扫码登录';
 
             // 轮询检查二维码状态
-            this.qrCheckTimer = setInterval(async () => {
+            const timer = setInterval(async () => {
                 try {
                     const checkResult = await API.checkQrCode(key);
+                    // 轮询已停止（或已换新码），丢弃迟到的响应
+                    if (this.qrCheckTimer !== timer) return;
 
                     console.log('[App] 二维码状态:', checkResult.code, checkResult.message);
 
@@ -656,13 +658,14 @@ class MusicApp {
                         this.ui.hideLoginModal();
                         this.ui.showToast('登录成功', 'success');
                         await this.loadUserInfo();
-                    } else if (checkResult.code === 301) {
+                    } else if (checkResult.code === 800) {
                         this.stopQrLoginCheck();
                         this.ui.qrcodeStatus.textContent = '二维码已过期';
-                        this.ui.showToast('二维码已过期，请重新扫码', 'error');
+                        this.ui.showToast('二维码已过期，正在刷新', 'info');
+                        await this.startQrLogin();
                     } else if (checkResult.code === 802) {
                         this.ui.qrcodeStatus.textContent = '请在手机上确认';
-                    } else if (checkResult.code === 801 || checkResult.code === 800) {
+                    } else if (checkResult.code === 801) {
                         this.ui.qrcodeStatus.textContent = '等待扫码中...';
                     }
                 } catch (error) {
@@ -673,6 +676,7 @@ class MusicApp {
                     }
                 }
             }, 2000);
+            this.qrCheckTimer = timer;
         } catch (error) {
             console.error('二维码登录失败:', error);
             this.ui.showToast('获取二维码失败', 'error');

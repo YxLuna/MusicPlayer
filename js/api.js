@@ -217,9 +217,8 @@ const API = {
             } else if (endpoint === '/login/qr/check' && data.code === 301) {
                 throw new Error('登录二维码已过期，请重新扫码');
             } else if (data.code === 800) {
-                // 二维码未扫描，继续轮询（不抛出错误）
-                console.log('[API] 二维码等待扫描...');
-                return { code: 800, message: 'waiting' };
+                // 二维码已过期（不抛出错误，由调用方换新码）
+                return { code: 800, message: 'expired' };
             } else if (data.code === 801) {
                 // 二维码等待扫描，继续轮询
                 console.log('[API] 二维码等待扫描中...');
